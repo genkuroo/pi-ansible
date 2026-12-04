@@ -16,5 +16,6 @@
 
 - name: Jenkins CI server
   hosts: jenkins
+  tags: [jenkins] # lets `--tags jenkins` run this play alone
   roles:
     - jenkins
