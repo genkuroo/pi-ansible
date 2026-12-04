@@ -32,7 +32,7 @@ Then:
 
 ## The plan and where it stands
 
-### Step 1: D&D off-site backup (in progress)
+### Step 1: D&D off-site backup (DONE 2026-11-17)
 
 Branch `dnd-offsite-backup` in **homelab-pi** (commit `8818e9a`, pushed, not
 merged, not deployed):
@@ -44,7 +44,13 @@ merged, not deployed):
   both databases (`registry.db`, `campaigns/campaign.db`) pass
   `PRAGMA integrity_check`. Temp files removed.
 
-Remaining:
+**Done:** merged to `main` (`8818e9a`) and deployed to the Pi. The nightly run
+on 2026-11-17 used the new code, and R2 holds 17 D&D snapshots under `dnd/`.
+Restore drill passed 2026-11-17: the newest R2 copy was byte-identical to the
+local one (same SHA-256), both databases passed `PRAGMA integrity_check`, and
+table/row counts matched the live app exactly.
+
+The original checklist, for reference:
 1. Merge the branch to `main` and push.
 2. On the Pi: `cd /opt/homelab && git pull`. The two unit files only changed
    their `Description=`, so copy them over and reload:
@@ -58,7 +64,15 @@ Remaining:
    on 2026-09-02).
 5. Note in homelab-pi's vault note + the workspace `CLAUDE.md` row.
 
-### Step 2: the Pi 400's secrets into the vault
+### Step 2: the Pi 400's secrets into the vault (DONE 2026-11-17)
+
+**Done:** all 21 `.env` values (raw, exactly as written) are in
+`inventory/host_vars/homelab/vault.yml`, piped straight from the Pi, never
+displayed. `host_vars/homelab/main.yml` maps them as `homelab_env.<NAME>`.
+Verified two ways by SHA-256: the vault matches the Pi, and so do the values
+*as Ansible resolves them* (the `$$` hash survives templating).
+
+The original notes, for reference:
 
 - `.env` on the Pi has 21 keys (16 filled). Import them into
   `inventory/host_vars/homelab/vault.yml` **through a pipe, never printed**
@@ -70,6 +84,20 @@ Remaining:
 - **`DND_SECRET_KEY` is stable state.** If it changes, every player gets logged out.
 
 ### Step 3: a `homelab` role (replaces homelab-pi's `scripts/bootstrap.sh`)
+
+**Built 2026-11-17, tested, not yet applied to the real Pi.** `roles/homelab`
+plus the step 4 Tailscale fix. Blank Lima VM (`testhomelab`, 4 CPU / 4 GB):
+one run, 0 failures, the full stack up. Public sites answer through Caddy
+(launcher/demos 200, dnd 302 to login, fantasy 401 = the `$$` hash works).
+cloudflared and sleeper-bot crash-loop on their fake tokens, as intended.
+Second run: only "changed" was Compose restarting those two. Real Pi dry run:
+.env, units, repos, daemon.json, DNS setting, deploy keys and all three Serve
+mappings unchanged; only base packages (approved) and the signing-key
+download (dry-run noise).
+
+**Finding:** the real stock app needs `/data/tickers.json` in its volume (68 B,
+the tracked tickers). `backup.sh` backs up `stocks.db` only, so after a card
+failure the dashboard would crash until it's recreated by hand. Decision pending.
 
 Mirror what `bootstrap.sh` does, as Ansible:
 - Docker from Docker's apt repo, matching the Pi exactly:
@@ -94,7 +122,7 @@ Mirror what `bootstrap.sh` does, as Ansible:
   not secret.
 - `noatime` is already set in `/etc/fstab`; at most, assert it.
 
-### Step 4: fix the tailscale role for the Pi 400
+### Step 4: fix the tailscale role for the Pi 400 (DONE 2026-11-17, with step 3)
 
 The Pi 400 must keep `--accept-dns=false` (the fix for the 2026-09-10 and
 2026-10-20 DNS outages). The role's `tailscale up` doesn't pass it, so add a

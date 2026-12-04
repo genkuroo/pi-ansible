@@ -19,3 +19,8 @@
   tags: [jenkins] # lets `--tags jenkins` run this play alone
   roles:
     - jenkins
+
+- name: The gen-kuro.com stack (Pi 400)
+  hosts: docker_stack
+  roles:
+    - homelab
