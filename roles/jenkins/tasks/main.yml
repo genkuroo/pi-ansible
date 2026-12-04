@@ -62,3 +62,32 @@
     enabled: true
     state: started
   become: true
+
+# Jenkins only listens on localhost, so this is the only way to reach it:
+# Tailscale Serve, which answers only devices on the tailnet.
+- name: Check whether this machine is on the tailnet
+  ansible.builtin.command: tailscale status --json
+  register: jenkins_ts_status
+  changed_when: false
+  check_mode: false   # read-only, so safe (and needed) during --check
+
+- name: Read what Tailscale is already sharing
+  ansible.builtin.command: tailscale serve status --json
+  register: jenkins_ts_serve
+  changed_when: false
+  check_mode: false
+
+- name: Note the tailnet state and where the Jenkins port points now
+  ansible.builtin.set_fact:
+    jenkins_ts_joined: "{{ (jenkins_ts_status.stdout | from_json).BackendState == 'Running' }}"
+    jenkins_serve_current: >-
+      {{ (jenkins_ts_serve.stdout | from_json).Web | default({}) | dict2items
+         | selectattr('key', 'search', ':' ~ jenkins_serve_port ~ '$')
+         | map(attribute='value.Handlers./.Proxy') | first | default('') }}
+
+- name: Share Jenkins on the tailnet, HTTPS port {{ jenkins_serve_port }}
+  ansible.builtin.command: >-
+    tailscale serve --bg --https={{ jenkins_serve_port }} {{ jenkins_serve_target }}
+  become: true
+  changed_when: true
+  when: jenkins_ts_joined and jenkins_serve_current != jenkins_serve_target
