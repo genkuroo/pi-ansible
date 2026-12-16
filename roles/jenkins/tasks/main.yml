@@ -1,6 +1,14 @@
 ---
-# Install Jenkins LTS from the Jenkins project's apt repo, listening on
-# localhost only. Mirrors the hand install on the scratch VM, step for step.
+# Install Jenkins LTS listening on localhost only, set it up entirely from
+# code (plugins + JCasC, no setup wizard), and share it on the tailnet.
+
+- name: Check the admin password is set
+  ansible.builtin.assert:
+    that: jenkins_admin_password is defined and jenkins_admin_password | length > 0
+    fail_msg: >-
+      Set jenkins_admin_password for {{ inventory_hostname }} (the real Pi
+      maps it from the vault in host_vars; test VMs set it in test.yml).
+    quiet: true
 
 - name: Install Java (Jenkins runs on it) and fontconfig (for its charts)
   ansible.builtin.apt:
@@ -28,17 +36,54 @@
   become: true
   register: jenkins_repo
 
-# Put the localhost-only setting in place BEFORE installing, so the very
-# first start already uses it and Jenkins never listens on the LAN, even
-# for a moment.
-- name: Make the folder for Jenkins's systemd override
+# The tailnet name goes into Jenkins's own URL (links in its pages), so read
+# it before writing the config. Read-only, so it runs in --check too.
+- name: Check whether this machine is on the tailnet
+  ansible.builtin.command: tailscale status --json
+  register: jenkins_ts_status
+  changed_when: false
+  check_mode: false
+
+- name: Note the tailnet state and Jenkins's address
+  ansible.builtin.set_fact:
+    jenkins_ts_joined: "{{ (jenkins_ts_status.stdout | from_json).BackendState == 'Running' }}"
+    jenkins_url: >-
+      {{ 'https://' ~ ((jenkins_ts_status.stdout | from_json).Self.DNSName | regex_replace('\.$', '')) ~ ':' ~ jenkins_serve_port ~ '/'
+         if (jenkins_ts_status.stdout | from_json).BackendState == 'Running'
+         else 'http://' ~ jenkins_listen_address ~ ':' ~ jenkins_port ~ '/' }}
+
+# All of Jenkins's settings go in place BEFORE installing, so its very first
+# start already listens on localhost only and skips the setup wizard.
+- name: Make the folders for Jenkins's systemd override and config
   ansible.builtin.file:
-    path: /etc/systemd/system/jenkins.service.d
+    path: "{{ item }}"
     state: directory
     mode: "0755"
+  loop:
+    - /etc/systemd/system/jenkins.service.d
+    - /etc/jenkins
   become: true
 
-- name: Listen on localhost only
+- name: Write the admin password file (root-only; systemd hands it to Jenkins)
+  ansible.builtin.copy:
+    dest: "{{ jenkins_env_file }}"
+    mode: "0600"
+    content: |
+      JENKINS_ADMIN_PASSWORD={{ jenkins_admin_password }}
+  become: true
+  no_log: true
+  diff: false   # --diff would otherwise print the password
+  notify: Restart Jenkins
+
+- name: Write the JCasC config (users, security, jobs)
+  ansible.builtin.template:
+    src: casc.yaml.j2
+    dest: "{{ jenkins_casc_file }}"
+    mode: "0644"   # no secrets in it: the password comes from the env file
+  become: true
+  notify: Restart Jenkins
+
+- name: Listen on localhost only, skip the wizard, load JCasC
   ansible.builtin.copy:
     dest: /etc/systemd/system/jenkins.service.d/override.conf
     mode: "0644"
@@ -46,6 +91,9 @@
       [Service]
       Environment="JENKINS_LISTEN_ADDRESS={{ jenkins_listen_address }}"
       Environment="JENKINS_PORT={{ jenkins_port }}"
+      Environment="JAVA_OPTS=-Djava.awt.headless=true -Djenkins.install.runSetupWizard=false"
+      Environment="CASC_JENKINS_CONFIG={{ jenkins_casc_file }}"
+      EnvironmentFile={{ jenkins_env_file }}
   become: true
   notify: Restart Jenkins
 
@@ -56,6 +104,42 @@
     update_cache: "{{ jenkins_repo is changed }}"   # new repo: refresh the list first
   become: true
 
+# --- Plugins ------------------------------------------------------------------
+- name: Make the folder for the plugin manager
+  ansible.builtin.file:
+    path: "{{ jenkins_plugin_manager_jar | dirname }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Download Jenkins's plugin manager (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ jenkins_plugin_manager_url }}"
+    dest: "{{ jenkins_plugin_manager_jar }}"
+    checksum: "sha256:{{ jenkins_plugin_manager_sha256 }}"
+    mode: "0644"
+  become: true
+
+# The list on disk is how the next run knows what's already installed. When it
+# changes, the handlers stop Jenkins, install the plugins, then start it again.
+- name: Write the plugin list
+  ansible.builtin.copy:
+    dest: /var/lib/jenkins/plugins.txt
+    owner: jenkins
+    group: jenkins
+    mode: "0644"
+    content: "{{ jenkins_plugins | join('\n') }}\n"
+  become: true
+  notify:
+    - Stop Jenkins before changing its plugins
+    - Install the plugins
+    - Restart Jenkins
+
+# Restart now (if anything above changed) so Jenkins is running with the new
+# plugins and config before it's shared on the tailnet.
+- name: Apply config and plugin changes now
+  ansible.builtin.meta: flush_handlers
+
 - name: Run Jenkins at boot
   ansible.builtin.systemd_service:
     name: jenkins
@@ -63,23 +147,17 @@
     state: started
   become: true
 
+# --- Tailnet access -------------------------------------------------------------
 # Jenkins only listens on localhost, so this is the only way to reach it:
 # Tailscale Serve, which answers only devices on the tailnet.
-- name: Check whether this machine is on the tailnet
-  ansible.builtin.command: tailscale status --json
-  register: jenkins_ts_status
-  changed_when: false
-  check_mode: false   # read-only, so safe (and needed) during --check
-
 - name: Read what Tailscale is already sharing
   ansible.builtin.command: tailscale serve status --json
   register: jenkins_ts_serve
   changed_when: false
   check_mode: false
 
-- name: Note the tailnet state and where the Jenkins port points now
+- name: Note where the Jenkins port points now
   ansible.builtin.set_fact:
-    jenkins_ts_joined: "{{ (jenkins_ts_status.stdout | from_json).BackendState == 'Running' }}"
     jenkins_serve_current: >-
       {{ (jenkins_ts_serve.stdout | from_json).Web | default({}) | dict2items
          | selectattr('key', 'search', ':' ~ jenkins_serve_port ~ '$')
