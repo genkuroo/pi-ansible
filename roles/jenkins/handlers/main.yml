@@ -1,6 +1,24 @@
 ---
-# Runs only when a task that notifies it actually changed something,
-# and only once, at the end of the play, however many tasks notified it.
+# Handlers run only when a task that notifies them actually changed something,
+# once each, in the order written HERE (not the order they were notified).
+# So a new plugin list always means: stop -> install -> start.
+
+- name: Stop Jenkins before changing its plugins
+  ansible.builtin.systemd_service:
+    name: jenkins
+    state: stopped
+  become: true
+
+- name: Install the plugins
+  ansible.builtin.command: >-
+    java -jar {{ jenkins_plugin_manager_jar }}
+    --war /usr/share/java/jenkins.war
+    --plugin-download-directory /var/lib/jenkins/plugins
+    --plugin-file /var/lib/jenkins/plugins.txt
+  become: true
+  become_user: jenkins
+  changed_when: true
+
 - name: Restart Jenkins
   ansible.builtin.systemd_service:
     name: jenkins

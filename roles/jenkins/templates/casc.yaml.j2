@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+# Jenkins Configuration as Code: read at every start. Change this file (via
+# the role), not the web page: UI changes are overwritten on the next restart.
+jenkins:
+  systemMessage: "Set up by Ansible + JCasC. UI changes are overwritten on restart."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "{{ jenkins_admin_user }}"
+          # Filled in by JCasC from the environment (jenkins.env), so the
+          # password never sits in this file.
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+unclassified:
+  location:
+    url: "{{ jenkins_url }}"
+jobs:
+  - script: |
+      pipelineJob("hello") {
+        definition {
+          cps {
+            script("""
+              pipeline {
+                agent any
+                stages {
+                  stage("Hello") {
+                    steps { sh "echo hello from JCasC; whoami" }
+                  }
+                }
+              }
+            """.stripIndent())
+            sandbox(true)
+          }
+        }
+      }

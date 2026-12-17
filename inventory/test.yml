@@ -70,6 +70,7 @@ all:
         testjenkins:
           ansible_host: lima-testjenkins
           ansible_ssh_common_args: "-F {{ lookup('env', 'HOME') }}/.lima/testjenkins/ssh.config"
+          jenkins_admin_password: test-vm-only
     jobagent:
       hosts:
         testpi:
