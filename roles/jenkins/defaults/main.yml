@@ -27,6 +27,7 @@ jenkins_plugins:
   - job-dsl                 # lets casc.yaml create jobs
   - workflow-aggregator     # pipelines (Jenkinsfile)
   - git                     # check out code from GitHub
+  - junit                   # test results page + trend chart from pytest's XML
 
 jenkins_plugin_manager_version: "2.17.0"
 # From the release's .sha256 file; get_url refuses a download that doesn't match
