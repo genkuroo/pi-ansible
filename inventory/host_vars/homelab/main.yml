@@ -43,3 +43,6 @@ homelab_deploy_keys:
     command="/opt/homelab/scripts/deploy-prod.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty
     ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINVLfKZYDEbxrSGsR6Z8sF/5xzLVoSmQ/kqOm+lvEJLh
     github-actions-deploy-prod
+  - >-
+    restrict,command="/opt/homelab/scripts/deploy-ci-demo.sh"
+    ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDQ5ZzGLSoSMgd/bC4/vt/Qp/GxtQhkwC6HxHw1Rb/xg jenkins-deploy-ci-demo
