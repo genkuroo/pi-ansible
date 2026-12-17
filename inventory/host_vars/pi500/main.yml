@@ -27,3 +27,12 @@ jobagent_deploy_key_content: "{{ vault_jobagent_deploy_key }}"
 jobagent_google_sa_content: "{{ vault_jobagent_google_sa }}"
 jobagent_cloudflare_token: "{{ vault_jobagent_cloudflare_token }}"
 jenkins_admin_password: "{{ vault_jenkins_admin_password }}"
+
+# Jenkins deploys jenkins-ci-demo to the Pi 400 (homelab) with this key. On
+# the Pi 400 it is locked to one script (see host_vars/homelab, deploy keys).
+jenkins_deploy_key: "{{ vault_jenkins_ci_demo_deploy_key }}"
+# The Pi 400's SSH host key, read 2026-12-16 over an already-trusted session
+# (cat /etc/ssh/ssh_host_ed25519_key.pub) and matched against ssh-keyscan.
+jenkins_known_hosts:
+  - name: homelab
+    key: "homelab,homelab.tail357655.ts.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINk8w9k4VBnAEGTMllm9FMKfNJb6XHxLXB5HfXl9Q5hB"

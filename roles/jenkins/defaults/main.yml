@@ -43,3 +43,31 @@ jenkins_admin_user: admin
 # No default on purpose: each host sets it (the real Pi from the vault), and
 # the role stops with a clear message if it's missing.
 # jenkins_admin_password:
+
+# --- Deploying jenkins-ci-demo (Section B) ----------------------------------
+# The SSH private key the pipeline deploys with. Set per host from the vault.
+# A host without one (a test VM) simply gets no deploy credential.
+# jenkins_deploy_key:
+jenkins_deploy_credential_id: ci-demo-deploy
+jenkins_deploy_user: genkuro   # the account Jenkins logs in as on the target
+jenkins_secrets_dir: /etc/jenkins/secrets
+jenkins_deploy_key_file: "{{ jenkins_secrets_dir }}/{{ jenkins_deploy_credential_id }}.key"
+
+# SSH host keys of the machines Jenkins deploys to, pinned in advance so the
+# first connection can't be answered by an impostor. Set per host.
+# Each: { name: <host>, key: "<host>,<other names> <type> <key>" }
+jenkins_known_hosts: []
+
+# Pipeline jobs: each reads its Jenkinsfile from GitHub, and Jenkins checks the
+# branch for new commits on the poll schedule (outbound only, so Jenkins never
+# has to be reachable from the internet the way a webhook would need).
+# "H/2" = every 2 minutes, at a minute offset Jenkins picks per job (H = hash),
+# so many jobs don't all poll at the same instant.
+jenkins_pipeline_jobs:
+  - name: ci-demo
+    description: >-
+      Tests jenkins-ci-demo, deploys the tested commit to the Pi 400, then
+      checks https://ci.gen-kuro.com/build.json shows it.
+    repo: https://github.com/genkuroo/jenkins-ci-demo.git
+    branch: main
+    poll: "H/2 * * * *"
