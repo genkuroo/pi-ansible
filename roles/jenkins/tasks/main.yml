@@ -10,11 +10,15 @@
       maps it from the vault in host_vars; test VMs set it in test.yml).
     quiet: true
 
-- name: Install Java (Jenkins runs on it) and fontconfig (for its charts)
+- name: Install Java (Jenkins runs on it), fontconfig (for its charts) and the pipelines' tools
   ansible.builtin.apt:
     name:
       - fontconfig
       - openjdk-21-jre-headless
+      # Used by the builds themselves. Declared here so a rebuilt Pi has them,
+      # not just the current one (a fresh VM showed python3-venv missing).
+      - git            # the git plugin runs the git command to check out code
+      - python3-venv   # the Test stage makes a virtualenv
     state: present
     update_cache: true
     cache_valid_time: 3600   # skip `apt update` if it ran in the last hour
