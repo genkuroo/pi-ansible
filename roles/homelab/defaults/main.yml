@@ -17,6 +17,7 @@ homelab_repos:
   - { name: dnd-campaign-tracker, dest: /opt/dnd-campaign-tracker }
   - { name: sleeper-discord-bot, dest: /opt/sleeper-discord-bot }
   - { name: ff-trade-analyzer, dest: /opt/ff-trade-analyzer }
+  - { name: jenkins-ci-demo, dest: /opt/jenkins-ci-demo }
 homelab_repo_base: https://github.com/genkuroo
 
 # Started by name, never a bare `docker compose up -d` (house rule: a service
@@ -32,6 +33,7 @@ homelab_services:
   - fitness
   - ffta
   - sleeper-bot
+  - ci-demo   # redeployed by Jenkins (scripts/deploy-ci-demo.sh), not by this role
 
 # Private dashboards on the tailnet (real data; bound to 127.0.0.1 in compose).
 homelab_serve:

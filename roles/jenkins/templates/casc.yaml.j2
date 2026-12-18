@@ -15,6 +15,22 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
+{% if jenkins_deploy_key is defined %}
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "{{ jenkins_deploy_credential_id }}"
+              username: "{{ jenkins_deploy_user }}"
+              description: "Deploy key; on the target it can only run one deploy script"
+              privateKeySource:
+                directEntry:
+                  # Read from the root:jenkins 0640 file at every start, so
+                  # the key itself never sits in this file.
+                  privateKey: "${readFile:{{ jenkins_deploy_key_file }}}"
+{% endif %}
 unclassified:
   location:
     url: "{{ jenkins_url }}"
@@ -37,3 +53,28 @@ jobs:
           }
         }
       }
+{% for job in jenkins_pipeline_jobs %}
+  - script: |
+      pipelineJob("{{ job.name }}") {
+        description("{{ job.description }}")
+        properties {
+          disableConcurrentBuilds()
+          pipelineTriggers {
+            triggers {
+              pollSCM { scmpoll_spec("{{ job.poll }}") }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url("{{ job.repo }}") }
+                branch("*/{{ job.branch }}")
+              }
+            }
+            scriptPath("Jenkinsfile")
+          }
+        }
+      }
+{% endfor %}

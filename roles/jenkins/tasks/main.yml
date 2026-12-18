@@ -10,11 +10,15 @@
       maps it from the vault in host_vars; test VMs set it in test.yml).
     quiet: true
 
-- name: Install Java (Jenkins runs on it) and fontconfig (for its charts)
+- name: Install Java (Jenkins runs on it), fontconfig (for its charts) and the pipelines' tools
   ansible.builtin.apt:
     name:
       - fontconfig
       - openjdk-21-jre-headless
+      # Used by the builds themselves. Declared here so a rebuilt Pi has them,
+      # not just the current one (a fresh VM showed python3-venv missing).
+      - git            # the git plugin runs the git command to check out code
+      - python3-venv   # the Test stage makes a virtualenv
     state: present
     update_cache: true
     cache_valid_time: 3600   # skip `apt update` if it ran in the last hour
@@ -104,6 +108,72 @@
     update_cache: "{{ jenkins_repo is changed }}"   # new repo: refresh the list first
   become: true
 
+# --- Deploy credential + target host key ---------------------------------------
+# After the install, because the jenkins user and group only exist from then on.
+# JCasC reads the key file when Jenkins starts and stores the key in Jenkins's
+# credential store (encrypted on disk, masked in build logs).
+- name: Make the folder for Jenkins's secrets (root writes, Jenkins only reads)
+  ansible.builtin.file:
+    path: "{{ jenkins_secrets_dir }}"
+    state: directory
+    owner: root
+    group: jenkins
+    mode: "0750"
+  become: true
+  when: jenkins_deploy_key is defined
+
+- name: Write the deploy key
+  ansible.builtin.copy:
+    dest: "{{ jenkins_deploy_key_file }}"
+    content: "{{ jenkins_deploy_key }}"
+    owner: root
+    group: jenkins
+    mode: "0640"
+  become: true
+  no_log: true
+  diff: false   # --diff would otherwise print the key
+  when: jenkins_deploy_key is defined
+  notify: Restart Jenkins
+
+- name: Make Jenkins's .ssh folder
+  ansible.builtin.file:
+    path: /var/lib/jenkins/.ssh
+    state: directory
+    owner: jenkins
+    group: jenkins
+    mode: "0700"
+  become: true
+  when: jenkins_known_hosts | length > 0
+
+# Pinned ahead of time: ssh in the pipeline runs non-interactively, so an
+# unknown host is refused rather than trusted on first use.
+- name: Pin the deploy targets' SSH host keys
+  ansible.builtin.known_hosts:
+    path: /var/lib/jenkins/.ssh/known_hosts
+    name: "{{ item.name }}"
+    key: "{{ item.key }}"
+    state: present
+  loop: "{{ jenkins_known_hosts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  become_user: jenkins
+
+# known_hosts has no mode option, and the default leaves it group-writable.
+# state: touch (times preserved) rather than file: in a dry run the task above
+# only pretends to create known_hosts, and state: file would fail on it.
+- name: Make the known_hosts file writable by Jenkins only
+  ansible.builtin.file:
+    path: /var/lib/jenkins/.ssh/known_hosts
+    state: touch
+    access_time: preserve
+    modification_time: preserve
+    owner: jenkins
+    group: jenkins
+    mode: "0644"
+  become: true
+  when: jenkins_known_hosts | length > 0
+
 # --- Plugins ------------------------------------------------------------------
 - name: Make the folder for the plugin manager
   ansible.builtin.file:
@@ -146,6 +216,52 @@
     enabled: true
     state: started
   become: true
+
+# --- Make sure every job actually loaded ----------------------------------------
+# JCasC creates jobs while Jenkins is still starting up. On a job's FIRST start,
+# Jenkins can finish loading its job list without it: the job is on disk but
+# missing from the UI until the next start (seen in testing 2026-12-16). So:
+# check each job, and restart once only if one is missing. A normal run finds
+# them all and changes nothing.
+- name: Wait for Jenkins to answer
+  ansible.builtin.uri:
+    url: "http://{{ jenkins_listen_address }}:{{ jenkins_port }}/login"
+  register: jenkins_up
+  until: jenkins_up.status == 200
+  retries: 60
+  delay: 3
+  when: not ansible_check_mode
+
+- name: Check every job is loaded
+  ansible.builtin.uri:
+    url: "http://{{ jenkins_listen_address }}:{{ jenkins_port }}/job/{{ item }}/api/json"
+    user: "{{ jenkins_admin_user }}"
+    password: "{{ jenkins_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  loop: "{{ ['hello'] + jenkins_pipeline_jobs | map(attribute='name') | list }}"
+  register: jenkins_jobs_loaded
+  when: not ansible_check_mode
+
+- name: Restart Jenkins once so it loads the new jobs
+  ansible.builtin.systemd_service:
+    name: jenkins
+    state: restarted
+  become: true
+  when:
+    - not ansible_check_mode
+    - jenkins_jobs_loaded.results | selectattr('status', 'equalto', 404) | list | length > 0
+
+- name: Wait for Jenkins to answer again
+  ansible.builtin.uri:
+    url: "http://{{ jenkins_listen_address }}:{{ jenkins_port }}/login"
+  register: jenkins_up_again
+  until: jenkins_up_again.status == 200
+  retries: 60
+  delay: 3
+  when:
+    - not ansible_check_mode
+    - jenkins_jobs_loaded.results | selectattr('status', 'equalto', 404) | list | length > 0
 
 # --- Tailnet access -------------------------------------------------------------
 # Jenkins only listens on localhost, so this is the only way to reach it:
