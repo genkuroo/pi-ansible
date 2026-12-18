@@ -160,9 +160,14 @@
   become_user: jenkins
 
 # known_hosts has no mode option, and the default leaves it group-writable.
+# state: touch (times preserved) rather than file: in a dry run the task above
+# only pretends to create known_hosts, and state: file would fail on it.
 - name: Make the known_hosts file writable by Jenkins only
   ansible.builtin.file:
     path: /var/lib/jenkins/.ssh/known_hosts
+    state: touch
+    access_time: preserve
+    modification_time: preserve
     owner: jenkins
     group: jenkins
     mode: "0644"
