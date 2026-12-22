@@ -1,0 +1,12 @@
+---
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  become: true
+  notify: Move the logs so far from memory to disk
+
+- name: Move the logs so far from memory to disk
+  ansible.builtin.command: journalctl --flush
+  become: true
+  changed_when: true

@@ -19,3 +19,32 @@
   become: true
   changed_when: true
   when: base_current_tz.stdout != base_timezone
+
+# Raspberry Pi OS keeps logs in memory only, so a crash erases its own evidence.
+# It does that with /usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf,
+# which beats /etc/systemd/journald.conf. Drop-ins apply in filename order and the
+# last one wins, so ours must sort after "40-".
+- name: Create the journald settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [journald]
+
+- name: Keep logs on disk so they survive a restart
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/60-persistent.conf
+    content: |
+      # Managed by Ansible (pi-ansible, base role)
+      [Journal]
+      Storage=persistent
+      SystemMaxUse={{ base_journal_max_size }}
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart journald
+  tags: [journald]   # lets `--tags journald` apply only this

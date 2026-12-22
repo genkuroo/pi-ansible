@@ -31,7 +31,7 @@ playbooks/
   site.yml           # the one command
   ping.yml           # connectivity smoke test
 roles/
-  base/              # packages + timezone, every Pi
+  base/              # packages, timezone, logs that survive a restart, every Pi
   tailscale/         # install from Tailscale's apt repo, join with a one-time key
   jobagent/          # Ansible version of job-agent's deploy/install.sh,
                      # plus its secrets and the board's domain
