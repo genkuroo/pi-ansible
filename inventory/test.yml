@@ -53,11 +53,9 @@ all:
           jobagent_secrets:
             CLAUDE_CODE_OAUTH_TOKEN: fake-token-for-the-test-vm
             GOOGLE_SHEET_ID: fake-sheet-id
-            DISCORD_WEBHOOK_SRE: https://discord.invalid/sre
-            DISCORD_WEBHOOK_IT: https://discord.invalid/it
+            GMAIL_ADDRESS: test@example.invalid
+            GMAIL_APP_PASSWORD: '"fake app password"'
             DISCORD_WEBHOOK_STATUS: https://discord.invalid/status
-            HEALTHCHECK_URL_WATCHLIST: https://hc.invalid/watchlist
-            HEALTHCHECK_URL_SCOUT: https://hc.invalid/scout
             JOBAGENT_BOARD_URL: http://127.0.0.1:8350/healthz
             CONTACT_NAME: '"Test Person"'
             CONTACT_LOCATION: '"Nowhere, CA"'

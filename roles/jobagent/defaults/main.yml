@@ -22,11 +22,9 @@ jobagent_deploy_key: "{{ jobagent_home }}/.ssh/jobagent_deploy"
 jobagent_secret_names:
   - CLAUDE_CODE_OAUTH_TOKEN
   - GOOGLE_SHEET_ID
-  - DISCORD_WEBHOOK_SRE
-  - DISCORD_WEBHOOK_IT
+  - GMAIL_ADDRESS
+  - GMAIL_APP_PASSWORD
   - DISCORD_WEBHOOK_STATUS
-  - HEALTHCHECK_URL_WATCHLIST
-  - HEALTHCHECK_URL_SCOUT
   - JOBAGENT_BOARD_URL
   - CONTACT_NAME
   - CONTACT_LOCATION
@@ -37,26 +35,20 @@ jobagent_secret_names:
 
 # --- Non-secret settings in the env file (values the Pi runs with today) ---------
 jobagent_claude_model: ""
-jobagent_max_age_days: 7
-jobagent_max_active: 40
-jobagent_max_new_per_run: 8
-jobagent_disk_budget_mb: 200
-jobagent_min_score: 7
-jobagent_daily_letter_cap: 40
-jobagent_daily_scout_cap: 1
 
 # --- Board domain (optional) --------------------------------------------------------
 # Set to serve the board at https://<domain> over Tailscale only. Runs job-agent's
 # own deploy/setup-domain.sh, so the Caddy/certbot setup has one copy (there).
 # Needs jobagent_cloudflare_token (DNS-edit token for that zone) from the vault.
 jobagent_domain: ""
-# Need no secrets (no Claude, no Discord), so they always run.
+
+# --- What runs ------------------------------------------------------------------------
+# Keep in step with the "systemd user timers" part of job-agent's deploy/install.sh.
+# These work without Claude, so they always run.
 jobagent_always_units:
   - jobagent-board.timer
   - jobagent-board-check.timer
   - jobagent-web.service
-# Call Claude and post to Discord: only started once the env file has secrets.
-jobagent_timers:
-  - jobagent.timer
-  - jobagent-scout.timer
-  - jobagent-summary.timer
+# Calls Claude: only started once the env file has a token.
+jobagent_claude_timers:
+  - jobagent-picks.timer

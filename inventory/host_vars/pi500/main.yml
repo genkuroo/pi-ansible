@@ -11,11 +11,9 @@ jobagent_domain: jobs.gen-kuro.com
 jobagent_secrets:
   CLAUDE_CODE_OAUTH_TOKEN: "{{ vault_jobagent_env_claude_code_oauth_token }}"
   GOOGLE_SHEET_ID: "{{ vault_jobagent_env_google_sheet_id }}"
-  DISCORD_WEBHOOK_SRE: "{{ vault_jobagent_env_discord_webhook_sre }}"
-  DISCORD_WEBHOOK_IT: "{{ vault_jobagent_env_discord_webhook_it }}"
+  GMAIL_ADDRESS: "{{ vault_jobagent_env_gmail_address }}"
+  GMAIL_APP_PASSWORD: "{{ vault_jobagent_env_gmail_app_password }}"
   DISCORD_WEBHOOK_STATUS: "{{ vault_jobagent_env_discord_webhook_status }}"
-  HEALTHCHECK_URL_WATCHLIST: "{{ vault_jobagent_env_healthcheck_url_watchlist }}"
-  HEALTHCHECK_URL_SCOUT: "{{ vault_jobagent_env_healthcheck_url_scout }}"
   JOBAGENT_BOARD_URL: "{{ vault_jobagent_env_jobagent_board_url }}"
   CONTACT_NAME: "{{ vault_jobagent_env_contact_name }}"
   CONTACT_LOCATION: "{{ vault_jobagent_env_contact_location }}"

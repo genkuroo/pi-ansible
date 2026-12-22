@@ -192,34 +192,34 @@
   environment:
     XDG_RUNTIME_DIR: /run/user/{{ ansible_facts['user_uid'] }}
 
-# Same rule as install.sh: only start the schedule once the secrets are filled
-# in, or every run would just fail.
-- name: Check whether the secrets are filled in
+# Top picks asks Claude to judge jobs and write letters, so without a token
+# every run would just fail.
+- name: Check whether the Claude token is filled in
   ansible.builtin.shell: |
     set -a; . {{ jobagent_conf_dir }}/env; set +a
-    [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && { [ -n "${DISCORD_WEBHOOK_SRE:-}" ] || [ -n "${DISCORD_WEBHOOK_IT:-}" ]; }
-  register: jobagent_secrets
+    [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]
+  register: jobagent_claude_ready   # not "jobagent_secrets": that would overwrite the secrets themselves
   changed_when: false
   failed_when: false
   no_log: true   # sourcing the file must never print a token
 
-- name: Enable and start the timers
+- name: Enable and start the timers that use Claude
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     scope: user
     enabled: true
     state: started
-  loop: "{{ jobagent_timers }}"
+  loop: "{{ jobagent_claude_timers }}"
   environment:
     XDG_RUNTIME_DIR: /run/user/{{ ansible_facts['user_uid'] }}
-  when: jobagent_secrets.rc == 0
+  when: jobagent_claude_ready.rc == 0
 
-- name: Say why the timers were left off
+- name: Say why Top picks was left off
   ansible.builtin.debug:
     msg: >-
-      Timers NOT started: fill in CLAUDE_CODE_OAUTH_TOKEN and a DISCORD_WEBHOOK_*
-      in {{ jobagent_conf_dir }}/env, then run the playbook again.
-  when: jobagent_secrets.rc != 0
+      Top picks NOT started: set CLAUDE_CODE_OAUTH_TOKEN in the vault, then run
+      the playbook again.
+  when: jobagent_claude_ready.rc != 0
 
 # --- Board domain (optional) ------------------------------------------------------
 - name: Serve the board at its own domain

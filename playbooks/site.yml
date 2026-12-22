@@ -11,6 +11,7 @@
 
 - name: Job-search agent
   hosts: jobagent
+  tags: [jobagent] # lets `--tags jobagent` run this play alone
   roles:
     - jobagent
 
