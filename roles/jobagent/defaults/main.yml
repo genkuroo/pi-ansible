@@ -36,6 +36,12 @@ jobagent_secret_names:
 # --- Non-secret settings in the env file (values the Pi runs with today) ---------
 jobagent_claude_model: ""
 
+# --- Claude Code ------------------------------------------------------------------
+jobagent_claude_bin: "{{ jobagent_home }}/.local/bin/claude"
+# What a rebuilt Pi gets: the version known to work with job-agent (the Pi 500's).
+# Changing this doesn't touch a Pi that already has Claude Code.
+jobagent_claude_version: "2.1.296"
+
 # --- Board domain (optional) --------------------------------------------------------
 # Set to serve the board at https://<domain> over Tailscale only. Runs job-agent's
 # own deploy/setup-domain.sh, so the Caddy/certbot setup has one copy (there).

@@ -49,7 +49,8 @@ all:
           jobagent_repo_bundle: "{{ playbook_dir }}/../.cache/job-agent.bundle"
           # FAKE secrets, so the vault code path gets tested without the VM ever
           # holding real ones. `.invalid` hosts can never resolve, so even with
-          # the timers on, nothing reaches Discord, healthchecks or Claude.
+          # the timers on, nothing reaches Discord or healthchecks, and Claude
+          # turns the fake token away.
           jobagent_secrets:
             CLAUDE_CODE_OAUTH_TOKEN: fake-token-for-the-test-vm
             GOOGLE_SHEET_ID: fake-sheet-id

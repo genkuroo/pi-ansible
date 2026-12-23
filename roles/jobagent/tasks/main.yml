@@ -19,10 +19,10 @@
     quiet: true
 
 # python3-packaging isn't for job-agent: Ansible's own pip module needs it,
-# and a fresh OS doesn't ship it.
+# and a fresh OS doesn't ship it. curl is for Claude Code's installer.
 - name: Install system packages (python venv, headless chromium for PDFs)
   ansible.builtin.apt:
-    name: [git, python3-venv, python3-packaging, chromium]
+    name: [git, curl, python3-venv, python3-packaging, chromium]
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -148,6 +148,42 @@
     dest: "{{ jobagent_home }}/.claude/settings.json"
     force: false
     mode: "0644"
+
+# --- Claude Code --------------------------------------------------------------------
+# Top picks and cover letters run the `claude` program. Only installed when it's
+# missing, so a normal run never upgrades or downgrades the one a Pi is using.
+# After the settings file above, so ours is in place before the installer runs.
+- name: Check whether Claude Code is installed
+  ansible.builtin.stat:
+    path: "{{ jobagent_claude_bin }}"
+    follow: true   # it's a link; a link to a deleted version counts as missing
+  register: jobagent_claude_installed
+
+- name: Install Claude Code
+  when: not jobagent_claude_installed.stat.exists
+  block:
+    # Saved to a file first, not piped into bash, so a download that drops
+    # halfway can't run half a script. The installer checks the program's
+    # SHA-256 before using it.
+    - name: Download Anthropic's installer
+      ansible.builtin.get_url:
+        url: https://claude.ai/install.sh
+        dest: "{{ jobagent_home }}/.claude/install.sh"
+        mode: "0600"
+
+    - name: Run the installer
+      ansible.builtin.command: bash {{ jobagent_home }}/.claude/install.sh {{ jobagent_claude_version }}
+      changed_when: true   # not `creates:`, which would count a dead link as installed
+
+    # Without this, a bad install would stay hidden until the next Top picks run.
+    - name: Check that it runs
+      ansible.builtin.command: "{{ jobagent_claude_bin }} --version"
+      changed_when: false
+
+    - name: Remove the installer
+      ansible.builtin.file:
+        path: "{{ jobagent_home }}/.claude/install.sh"
+        state: absent
 
 # --- systemd user timers -----------------------------------------------------------
 - name: Create the user units directory

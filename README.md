@@ -152,6 +152,18 @@ overwrote the secrets of the same name for the rest of the run.
 When job-agent's `deploy/env.example` or `deploy/install.sh` changes, change
 this role too.
 
+### The program nobody listed (2026-12-23)
+
+Top picks and cover letters run Claude Code, which had been installed on the Pi
+by hand. A rebuilt Pi would have looked fine, with every timer on, until the
+first Top picks run failed. The role now installs it with Anthropic's installer:
+
+- **Pinned to a known version** (`jobagent_claude_version`), so a rebuild gets
+  the one job-agent is known to work with, not whatever is newest that day.
+- **Only when it's missing**, so a normal run never changes a working Pi.
+- **Checked straight away** (`claude --version`), so a bad install stops the
+  playbook instead of surfacing at the next Top picks run.
+
 ## Phase 2: secrets in ansible-vault
 
 Every secret job-agent needs (Claude token, Discord webhooks, healthcheck URLs,
@@ -258,8 +270,6 @@ Two changes came out of it:
 
 Known gaps, to close before Phase 5 or along with it:
 
-- The `jobagent` role doesn't install Claude Code, which Top picks and cover
-  letters need.
 - The stock app's `/data/tickers.json` (which stocks to track) is in the nightly
   backup, but that backup sits on the Pi's own card and stock data never goes
   off-site, so the file would need recreating by hand after a card failure.
