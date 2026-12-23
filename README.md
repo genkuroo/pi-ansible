@@ -3,9 +3,12 @@
 Ansible playbooks that rebuild my Raspberry Pis from a freshly flashed SD card
 with one command, instead of setting them up by hand over SSH.
 
-- **Pi 500** (`pi500`, over Tailscale): job-agent, my self-hosted job-search agent
-  (private repo; systemd user timers) and its job board at jobs.gen-kuro.com
-- **Pi 400** (`homelab`): the Docker Compose stack behind gen-kuro.com
+- **Pi 500** (`pi500`, over Tailscale): job-agent, my self-hosted job board
+  (private repo; systemd user timers), and a Jenkins server that tests and
+  deploys [jenkins-ci-demo](https://github.com/genkuroo/jenkins-ci-demo)
+- **Pi 400** (`homelab`): the Docker Compose stack behind
+  [gen-kuro.com](https://gen-kuro.com)
+  ([homelab-pi](https://github.com/genkuroo/homelab-pi))
 
 ## Why
 
@@ -23,10 +26,10 @@ inventory/
   hosts.yml          # the real Pis, grouped by what they run
   test.yml           # a throwaway VM standing in for a fresh Pi
   group_vars/pis.yml
-  host_vars/pi500/
+  host_vars/pi500/   # and host_vars/homelab/, same layout
     main.yml         # settings + the NAMES of every secret (plain text)
     vault.yml        # the secret VALUES (ansible-vault, AES-256)
-    contact.yml      # phone/email for letters (vault-encrypted AND gitignored)
+    contact.yml      # pi500 only: phone/email (vault-encrypted AND gitignored)
 playbooks/
   site.yml           # the one command
   ping.yml           # connectivity smoke test
@@ -35,6 +38,10 @@ roles/
   tailscale/         # install from Tailscale's apt repo, join with a one-time key
   jobagent/          # Ansible version of job-agent's deploy/install.sh,
                      # plus its secrets and the board's domain
+  jenkins/           # pinned Jenkins, set up entirely from code (JCasC),
+                     # reachable only on the tailnet
+  homelab/           # Docker, the .env from the vault, the Compose stack started
+                     # service by service, timers, and locked-down deploy keys
 ```
 
 ## Usage
@@ -48,6 +55,7 @@ source .venv/bin/activate
 ansible-playbook playbooks/ping.yml                 # can we reach everything?
 ansible-playbook playbooks/site.yml --check --diff  # dry run: what WOULD change
 ansible-playbook playbooks/site.yml                 # apply
+ansible-playbook playbooks/site.yml --tags jenkins  # one part: jobagent, jenkins, journald
 ```
 
 ## Rebuilding a Pi
@@ -199,6 +207,35 @@ Known dry-run noise: under `--check`, downloading Tailscale's signing key always
 shows "changed" (Ansible can't compare without downloading), and so does pip on
 a fresh OS. Real runs report `changed=0`.
 
+## Phase 4: the Pi 400 and Jenkins
+
+**Result (2026-12-17):** the `homelab` role was built against a blank VM, then
+applied to the live Pi 400: 5 changes, then `changed=0`. A few decisions worth
+knowing:
+
+- **Services start by name, never a bare `docker compose up -d`.** Something new
+  in the compose file has to be switched on deliberately.
+- **App code is cloned once and never updated by Ansible.** New code without an
+  image rebuild would leave the disk out of step with the running containers,
+  so deploys stay with the deploy scripts.
+- **Every deploy key is locked to one script** on the Pi, with no shell. A leaked
+  key could redeploy an app, not log in.
+- **Jenkins has no setup wizard.** Its login, plugins, credentials and jobs all
+  come from files in this repo.
+
+## When a Pi goes down
+
+On 2026-12-21 the Pi 500 dropped off the network for about 14 hours. Nothing
+sent an alert, and the restart erased the logs, so the cause is still unknown.
+Two changes came out of it:
+
+- **Logs survive a restart.** Raspberry Pi OS keeps them in memory by default.
+  The `base` role stores them on disk, capped at 200 MB, so `journalctl -b -1`
+  shows what happened before a crash.
+- **Silence raises an alert.** Each Pi pings [healthchecks.io](https://healthchecks.io)
+  on a schedule, and it alerts when the pings stop. A dead Pi can't report
+  itself, so the alarm has to live somewhere else.
+
 ## Roadmap
 
 - [x] **Phase 1:** scaffold, inventory, `base` + `jobagent` roles, VM test loop
@@ -211,10 +248,17 @@ a fresh OS. Real runs report `changed=0`.
       first, then the server, Java 8, the playit.gg tunnel and their service
       users were removed from the Pi 500 by hand. There was nothing for a
       playbook to do: a fresh card never installs Minecraft in the first place.
-- [ ] **Phase 4:** Pi 400 Docker stack (start services by name, never a bare
-      `docker compose up -d`). Note: the `base` role has never run on the Pi 400;
-      a dry run shows it would add vim + unattended-upgrades. Decide whether
-      automatic upgrades belong on the Docker host first.
+- [x] **Phase 4:** the Pi 400's Docker stack, as the `homelab` role (2026-12-17),
+      plus a `jenkins` role for the Pi 500 (2026-12-04)
+- [x] Logs that survive a crash, outage alerts from outside, and the `jobagent`
+      role caught up with job-agent (2026-12-22)
 - [ ] **Phase 5:** real-hardware test: rebuild the Pi 500 from a freshly flashed
       card or USB stick. With Minecraft gone, nothing on it is irreplaceable, so
       its own card is an option too (back up `~/.local/share/jobagent` first).
+
+Known gaps, to close before Phase 5 or along with it:
+
+- The `jobagent` role doesn't install Claude Code, which Top picks and cover
+  letters need.
+- The stock app's `/data/tickers.json` (which stocks to track) isn't in the
+  nightly backup, so it would need recreating by hand after a card failure.

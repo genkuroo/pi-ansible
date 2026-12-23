@@ -31,6 +31,7 @@ homelab_env:
   FFTA_AUTH_USER: "{{ vault_homelab_env_ffta_auth_user }}"
   FFTA_AUTH_HASH: "{{ vault_homelab_env_ffta_auth_hash }}"
   DISCORD_ALERT_WEBHOOK: "{{ vault_homelab_env_discord_alert_webhook }}"
+  HEALTHCHECK_URL: "{{ vault_homelab_env_healthcheck_url | default('') }}"
 
 # Public halves of the GitHub Actions deploy keys (not secret). Each is locked
 # to one script by command=, with no shell, no PTY and no forwarding.
