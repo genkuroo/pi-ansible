@@ -14,6 +14,7 @@ jobagent_secrets:
   GMAIL_ADDRESS: "{{ vault_jobagent_env_gmail_address }}"
   GMAIL_APP_PASSWORD: "{{ vault_jobagent_env_gmail_app_password }}"
   DISCORD_WEBHOOK_STATUS: "{{ vault_jobagent_env_discord_webhook_status }}"
+  HEALTHCHECK_URL_BOARD: "{{ vault_jobagent_env_healthcheck_url_board }}"
   JOBAGENT_BOARD_URL: "{{ vault_jobagent_env_jobagent_board_url }}"
   CONTACT_NAME: "{{ vault_jobagent_env_contact_name }}"
   CONTACT_LOCATION: "{{ vault_jobagent_env_contact_location }}"
