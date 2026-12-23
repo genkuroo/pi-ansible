@@ -260,5 +260,6 @@ Known gaps, to close before Phase 5 or along with it:
 
 - The `jobagent` role doesn't install Claude Code, which Top picks and cover
   letters need.
-- The stock app's `/data/tickers.json` (which stocks to track) isn't in the
-  nightly backup, so it would need recreating by hand after a card failure.
+- The stock app's `/data/tickers.json` (which stocks to track) is in the nightly
+  backup, but that backup sits on the Pi's own card and stock data never goes
+  off-site, so the file would need recreating by hand after a card failure.
