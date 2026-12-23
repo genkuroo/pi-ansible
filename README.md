@@ -130,6 +130,20 @@ What the real Pi caught:
    lines inside its own `BEGIN/END ANSIBLE` markers. Fix: backed up `~/.ssh/config`,
    removed the hand-written entry, and let Ansible own the only copy.
 
+### Drift, again (2026-12-22)
+
+job-agent retired its Discord lists and added Top picks and Gmail job alerts,
+but this role still had the old setup. A full run would have failed on timers
+that no longer exist, after overwriting the env file without the Gmail login.
+The role now matches job-agent again. Before applying, every setting it would
+write was compared with the live Pi without displaying any: 17 of 17 the same.
+
+It also fixed a bug: a task saved its result as `jobagent_secrets`, which
+overwrote the secrets of the same name for the rest of the run.
+
+When job-agent's `deploy/env.example` or `deploy/install.sh` changes, change
+this role too.
+
 ## Phase 2: secrets in ansible-vault
 
 Every secret job-agent needs (Claude token, Discord webhooks, healthcheck URLs,
@@ -141,8 +155,8 @@ the repo (`ansible.cfg` points at `~/.config/pi-ansible/vault-pass`).
 How it's put together:
 
 - **Names in plain text, values in the vault.** `host_vars/pi500/main.yml` maps
-  readable names (`jobagent_secrets.DISCORD_WEBHOOK_SRE`) to vault variables
-  (`vault_jobagent_env_discord_webhook_sre`). You can grep for where a secret
+  readable names (`jobagent_secrets.DISCORD_WEBHOOK_STATUS`) to vault variables
+  (`vault_jobagent_env_discord_webhook_status`). You can grep for where a secret
   is used without decrypting anything, and the `vault_` prefix says where every
   value comes from. This is the layout Ansible's own docs recommend.
 - **Contact details are encrypted and kept off GitHub.** Phone and email are in
